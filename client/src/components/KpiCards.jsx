@@ -7,7 +7,8 @@ export default function KpiCards({ summary, activeStatus, onSelectStatus }) {
       key: 'All',
       label: 'TOTAL ENQUIRIES',
       value: summary.totalEnquiries,
-      sub: formatINRCompact(summary.totalPipelineValue),
+      sub: `${formatINRCompact(summary.totalPipelineValue)} pipeline`,
+      badgeClass: 'bg-[#facc15]/10 text-[#facc15] border-[#facc15]/25',
       accent: 'text-[#facc15]',
       icon: FileStack,
       iconColor: 'text-[#facc15]',
@@ -16,7 +17,8 @@ export default function KpiCards({ summary, activeStatus, onSelectStatus }) {
       key: 'Pending',
       label: 'PENDING ENQUIRIES',
       value: summary.pendingEnquiries,
-      sub: `${summary.closingSoonCount} closing within 3 days`,
+      sub: `${summary.closingSoonCount} closing soon`,
+      badgeClass: 'bg-zinc-900 text-zinc-200 border-zinc-700/80',
       accent: 'text-white',
       icon: Clock,
       iconColor: 'text-zinc-300',
@@ -26,6 +28,7 @@ export default function KpiCards({ summary, activeStatus, onSelectStatus }) {
       label: 'RESPONDED ENQUIRIES',
       value: summary.respondedEnquiries,
       sub: `${summary.awardedEnquiries} awarded (${summary.winRate}% win)`,
+      badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
       accent: 'text-emerald-400',
       icon: CheckCircle2,
       iconColor: 'text-emerald-400',
@@ -35,6 +38,7 @@ export default function KpiCards({ summary, activeStatus, onSelectStatus }) {
       label: 'FOLLOW-UP REQUIRED',
       value: summary.followUpRequired,
       sub: `${summary.unreadAlerts} Ram Sir alert(s)`,
+      badgeClass: 'bg-[#facc15]/10 text-[#facc15] border-[#facc15]/25',
       accent: 'text-[#facc15]',
       icon: AlertCircle,
       iconColor: 'text-[#facc15]',
@@ -65,7 +69,11 @@ export default function KpiCards({ summary, activeStatus, onSelectStatus }) {
             </div>
 
             <p className={`text-3xl font-bold tabular-nums mt-3 ${card.accent}`}>{card.value}</p>
-            <p className="text-xs text-zinc-400 mt-1.5 tabular-nums">{card.sub}</p>
+            <span
+              className={`inline-block mt-2.5 text-[11px] font-medium px-2 py-0.5 rounded border tabular-nums ${card.badgeClass}`}
+            >
+              {card.sub}
+            </span>
           </button>
         );
       })}

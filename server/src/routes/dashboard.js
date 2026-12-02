@@ -85,6 +85,12 @@ router.get('/', (req, res) => {
     .prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0')
     .get().count;
 
+  const largestDeal = db
+    .prepare(
+      'SELECT enquiry_id, client_name, estimated_value, status FROM tenders ORDER BY estimated_value DESC LIMIT 1'
+    )
+    .get();
+
   res.json({
     summary: {
       totalEnquiries: counts.totalEnquiries || 0,
@@ -98,6 +104,7 @@ router.get('/', (req, res) => {
       closingSoonCount: counts.closingSoonCount || 0,
       winRate,
       unreadAlerts,
+      largestDeal: largestDeal || null,
     },
     stateBreakdown,
     employeeBreakdown,

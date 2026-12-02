@@ -1,7 +1,9 @@
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Search } from 'lucide-react';
 import MultiStateSelect from './MultiStateSelect.jsx';
 
 export default function FilterBar({
+  searchQuery,
+  onSearchChange,
   selectedStates,
   onStatesChange,
   employeeId,
@@ -25,6 +27,17 @@ export default function FilterBar({
 
   return (
     <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-3.5 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="relative md:hidden">
+        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5 pointer-events-none" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search ID, client, state, or employee..."
+          className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#111319] border border-[#1e222b] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#facc15]/60"
+        />
+      </div>
+
       <div className="flex-1 min-w-[220px]">
         <MultiStateSelect
           selected={selectedStates}

@@ -1,11 +1,10 @@
-import * as XLSX from 'xlsx';
-
-export function exportTenderWorkbook({
+export async function exportTenderWorkbook({
   tenders = [],
   stateBreakdown = [],
   employeeBreakdown = [],
   filenamePrefix = 'Envision_Exim_Tender_Report',
 }) {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   const tenderRows = tenders.map((t) => ({

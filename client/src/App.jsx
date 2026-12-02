@@ -247,10 +247,13 @@ function App() {
                   summary={dashboard.summary}
                   stateBreakdown={dashboard.stateBreakdown}
                   modeBreakdown={dashboard.modeBreakdown}
+                  onOpenStates={() => setActiveTab('states')}
                 />
               )}
 
               <FilterBar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
                 selectedStates={selectedStates}
                 onStatesChange={setSelectedStates}
                 employeeId={employeeFilter}
@@ -278,14 +281,18 @@ function App() {
                 }}
                 onDeleteTender={setDeletingTender}
                 onQuickStatusChange={handleQuickStatusChange}
-                onExportExcel={() => {
-                  exportTenderWorkbook({
-                    tenders,
-                    stateBreakdown: dashboard.stateBreakdown,
-                    employeeBreakdown: dashboard.employeeBreakdown,
-                    filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
-                  });
-                  showNotice(`Exported ${tenders.length} record(s) to Excel.`);
+                onExportExcel={async () => {
+                  try {
+                    await exportTenderWorkbook({
+                      tenders,
+                      stateBreakdown: dashboard.stateBreakdown,
+                      employeeBreakdown: dashboard.employeeBreakdown,
+                      filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
+                    });
+                    showNotice(`Exported ${tenders.length} record(s) to Excel.`);
+                  } catch (err) {
+                    showNotice(err.message);
+                  }
                 }}
               />
             </>
@@ -297,14 +304,18 @@ function App() {
                 setActiveTab('enquiries');
               }}
               onExportExcel={async () => {
-                const res = await api.getTenders({});
-                exportTenderWorkbook({
-                  tenders: res.tenders || [],
-                  stateBreakdown: dashboard.stateBreakdown,
-                  employeeBreakdown: dashboard.employeeBreakdown,
-                  filenamePrefix: 'Envision_Exim_State_Report',
-                });
-                showNotice('State-wise Excel report downloaded.');
+                try {
+                  const res = await api.getTenders({});
+                  await exportTenderWorkbook({
+                    tenders: res.tenders || [],
+                    stateBreakdown: dashboard.stateBreakdown,
+                    employeeBreakdown: dashboard.employeeBreakdown,
+                    filenamePrefix: 'Envision_Exim_State_Report',
+                  });
+                  showNotice('State-wise Excel report downloaded.');
+                } catch (err) {
+                  showNotice(err.message);
+                }
               }}
             />
           ) : activeTab === 'employees' ? (
@@ -350,23 +361,31 @@ function App() {
                   serviceModeFilter !== 'All'
               )}
               onDownloadFullWorkbook={async () => {
-                const res = await api.getTenders({});
-                exportTenderWorkbook({
-                  tenders: res.tenders || [],
-                  stateBreakdown: dashboard.stateBreakdown,
-                  employeeBreakdown: dashboard.employeeBreakdown,
-                  filenamePrefix: 'Envision_Exim_Master_Report',
-                });
-                showNotice('Master Excel workbook downloaded.');
+                try {
+                  const res = await api.getTenders({});
+                  await exportTenderWorkbook({
+                    tenders: res.tenders || [],
+                    stateBreakdown: dashboard.stateBreakdown,
+                    employeeBreakdown: dashboard.employeeBreakdown,
+                    filenamePrefix: 'Envision_Exim_Master_Report',
+                  });
+                  showNotice('Master Excel workbook downloaded.');
+                } catch (err) {
+                  showNotice(err.message);
+                }
               }}
-              onDownloadFilteredWorkbook={() => {
-                exportTenderWorkbook({
-                  tenders,
-                  stateBreakdown: dashboard.stateBreakdown,
-                  employeeBreakdown: dashboard.employeeBreakdown,
-                  filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
-                });
-                showNotice(`Exported ${tenders.length} filtered enquiry record(s).`);
+              onDownloadFilteredWorkbook={async () => {
+                try {
+                  await exportTenderWorkbook({
+                    tenders,
+                    stateBreakdown: dashboard.stateBreakdown,
+                    employeeBreakdown: dashboard.employeeBreakdown,
+                    filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
+                  });
+                  showNotice(`Exported ${tenders.length} filtered enquiry record(s).`);
+                } catch (err) {
+                  showNotice(err.message);
+                }
               }}
             />
           )}

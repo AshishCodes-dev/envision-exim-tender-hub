@@ -9,13 +9,23 @@ import {
   X,
 } from 'lucide-react';
 
-const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'enquiries', label: 'All Enquiries', icon: FileSpreadsheet },
-  { id: 'states', label: 'State-Wise', icon: MapPin },
-  { id: 'employees', label: 'Team Tracker', icon: Users },
-  { id: 'notifications', label: 'Ram Sir Alerts', icon: Bell },
-  { id: 'reports', label: 'Excel Reports', icon: FileDown },
+const NAV_GROUPS = [
+  {
+    heading: 'Operations',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'enquiries', label: 'All Enquiries', icon: FileSpreadsheet },
+      { id: 'states', label: 'State-Wise', icon: MapPin },
+      { id: 'employees', label: 'Team Tracker', icon: Users },
+    ],
+  },
+  {
+    heading: 'Alerts & Reports',
+    items: [
+      { id: 'notifications', label: 'Ram Sir Alerts', icon: Bell },
+      { id: 'reports', label: 'Excel Reports', icon: FileDown },
+    ],
+  },
 ];
 
 export default function Sidebar({
@@ -66,49 +76,52 @@ export default function Sidebar({
             </button>
           </div>
 
-          <div className="px-3 pt-4 pb-2">
-            <p className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-              Operations
-            </p>
+          <div className="px-3 py-4 space-y-5">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.heading}>
+                <p className="px-2.5 mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  {group.heading}
+                </p>
+                <nav className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectTab(item.id);
+                          onCloseMobile();
+                        }}
+                        className={`btn-tactile w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium ${
+                          isActive
+                            ? 'bg-[#facc15]/12 text-[#facc15] border border-[#facc15]/30'
+                            : 'text-zinc-400 hover:text-white hover:bg-[#12141a] border border-transparent'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </span>
+
+                        {item.id === 'enquiries' && totalCount > 0 && (
+                          <span className="text-[11px] font-mono-id px-1.5 py-0.5 rounded bg-[#161922] text-zinc-200 border border-[#252a36]">
+                            {totalCount}
+                          </span>
+                        )}
+                        {item.id === 'notifications' && unreadAlerts > 0 && (
+                          <span className="text-[11px] font-mono-id px-1.5 py-0.5 rounded bg-[#facc15] text-black font-semibold">
+                            {unreadAlerts}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
           </div>
-
-          <nav className="px-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectTab(item.id);
-                    onCloseMobile();
-                  }}
-                  className={`btn-tactile w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium ${
-                    isActive
-                      ? 'bg-[#facc15]/12 text-[#facc15] border border-[#facc15]/30'
-                      : 'text-zinc-400 hover:text-white hover:bg-[#12141a] border border-transparent'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
-
-                  {item.id === 'enquiries' && totalCount > 0 && (
-                    <span className="text-[11px] font-mono-id px-1.5 py-0.5 rounded bg-[#161922] text-zinc-200 border border-[#252a36]">
-                      {totalCount}
-                    </span>
-                  )}
-                  {item.id === 'notifications' && unreadAlerts > 0 && (
-                    <span className="text-[11px] font-mono-id px-1.5 py-0.5 rounded bg-[#facc15] text-black font-semibold">
-                      {unreadAlerts}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
         </div>
 
         <div className="p-3 border-t border-[#1e222b]">
