@@ -2,13 +2,14 @@ import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { formatINRCompact, formatShortDate } from '../utils/format.js';
 
 const FILTER_TABS = ['All', 'Pending', 'Responded', 'Follow-up Required', 'Awarded'];
+const ROW_STATUSES = ['Pending', 'Responded', 'Follow-up Required', 'Awarded', 'Closed'];
 
 const STATUS_BADGE = {
-  Pending: 'bg-zinc-800/80 text-zinc-100 border-zinc-700',
+  Pending: 'bg-zinc-900 text-zinc-100 border-zinc-700',
   Responded: 'bg-emerald-500/12 text-emerald-400 border-emerald-500/30',
   'Follow-up Required': 'bg-[#facc15]/12 text-[#facc15] border-[#facc15]/30',
   Awarded: 'bg-white/12 text-white border-white/25',
-  Closed: 'bg-zinc-900 text-zinc-500 border-zinc-800',
+  Closed: 'bg-zinc-950 text-zinc-500 border-zinc-800',
 };
 
 export default function RecentTendersTable({
@@ -17,8 +18,9 @@ export default function RecentTendersTable({
   activeStatus,
   onSelectStatus,
   onViewTender,
-  onEditPlaceholder,
-  onDeletePlaceholder,
+  onEditTender,
+  onDeleteTender,
+  onQuickStatusChange,
 }) {
   return (
     <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] overflow-hidden">
@@ -26,7 +28,7 @@ export default function RecentTendersTable({
         <div>
           <h2 className="text-sm font-semibold text-white">Tender Enquiries</h2>
           <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
-            Showing {tenders.length} record(s) from SQL database
+            Showing {tenders.length} record(s) &middot; Changes auto-save to SQL
           </p>
         </div>
 
@@ -52,7 +54,7 @@ export default function RecentTendersTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[820px]">
+        <table className="w-full text-left border-collapse min-w-[880px]">
           <thead>
             <tr className="border-b border-[#1e222b] bg-[#0e1015] text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
               <th className="py-3 px-5">Enquiry ID</th>
@@ -76,7 +78,7 @@ export default function RecentTendersTable({
             ) : tenders.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-10 text-center text-xs text-zinc-400">
-                  No tender enquiries match your filter.
+                  No tender enquiries match your active filters.
                 </td>
               </tr>
             ) : (
@@ -124,14 +126,24 @@ export default function RecentTendersTable({
                     {formatShortDate(row.closing_date)}
                   </td>
 
-                  <td className="py-3.5 px-4 align-top whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${
+                  <td
+                    className="py-3.5 px-4 align-top whitespace-nowrap"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <select
+                      aria-label={`Change status for ${row.enquiry_id}`}
+                      value={row.status}
+                      onChange={(e) => onQuickStatusChange(row, e.target.value)}
+                      className={`h-7 px-2 rounded text-[11px] font-medium border cursor-pointer focus:outline-none ${
                         STATUS_BADGE[row.status] || STATUS_BADGE.Pending
                       }`}
                     >
-                      {row.status}
-                    </span>
+                      {ROW_STATUSES.map((st) => (
+                        <option key={st} value={st} className="bg-[#0b0c10] text-white">
+                          {st}
+                        </option>
+                      ))}
+                    </select>
                   </td>
 
                   <td
@@ -149,7 +161,7 @@ export default function RecentTendersTable({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onEditPlaceholder(row)}
+                        onClick={() => onEditTender(row)}
                         className="p-1.5 rounded-md text-zinc-400 hover:text-[#facc15] hover:bg-[#1a1e28]"
                         title="Edit enquiry"
                       >
@@ -157,7 +169,7 @@ export default function RecentTendersTable({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeletePlaceholder(row)}
+                        onClick={() => onDeleteTender(row)}
                         className="p-1.5 rounded-md text-zinc-400 hover:text-red-400 hover:bg-[#1a1e28]"
                         title="Delete enquiry"
                       >

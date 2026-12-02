@@ -29,8 +29,20 @@ export const api = {
     const qs = query.toString();
     return request(`/tenders${qs ? `?${qs}` : ''}`);
   },
+  createTender: (payload) =>
+    request('/tenders', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTender: (id, payload) =>
+    request(`/tenders/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  patchTenderStatus: (id, payload) =>
+    request(`/tenders/${id}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteTender: (id) => request(`/tenders/${id}`, { method: 'DELETE' }),
   getEmployees: () => request('/employees'),
+  createEmployee: (payload) =>
+    request('/employees', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteEmployee: (id) => request(`/employees/${id}`, { method: 'DELETE' }),
   getNotifications: () => request('/notifications'),
+  notifyRamSir: (payload) =>
+    request('/notifications/ram-sir', { method: 'POST', body: JSON.stringify(payload) }),
   markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: 'PATCH' }),
   markAllNotificationsRead: () => request('/notifications/read-all', { method: 'PATCH' }),
 };

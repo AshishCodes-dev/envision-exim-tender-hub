@@ -1,7 +1,7 @@
-import { X, MapPin, User, Calendar, IndianRupee, Route } from 'lucide-react';
+import { X, MapPin, User, Calendar, IndianRupee, Route, Pencil } from 'lucide-react';
 import { formatINRExact, formatShortDate } from '../utils/format.js';
 
-export default function TenderDetailDrawer({ tender, onClose }) {
+export default function TenderDetailDrawer({ tender, onClose, onEdit }) {
   if (!tender) return null;
 
   return (
@@ -126,8 +126,18 @@ export default function TenderDetailDrawer({ tender, onClose }) {
           </div>
         </div>
 
-        <div className="pt-4 mt-6 border-t border-[#1e222b] text-[11px] text-zinc-500">
-          Cloud Synced: {tender.cloud_synced_at || tender.updated_at}
+        <div className="pt-4 mt-6 border-t border-[#1e222b] flex items-center justify-between gap-3">
+          <span className="text-[11px] text-zinc-500">
+            Synced: {formatShortDate(tender.cloud_synced_at || tender.updated_at)}
+          </span>
+          <button
+            type="button"
+            onClick={() => onEdit(tender)}
+            className="btn-tactile h-8 px-3.5 rounded-lg bg-[#facc15] hover:bg-[#eab308] text-black text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Edit Enquiry</span>
+          </button>
         </div>
       </aside>
     </div>

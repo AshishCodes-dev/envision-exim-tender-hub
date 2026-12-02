@@ -4,8 +4,12 @@ import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import KpiCards from './components/KpiCards.jsx';
 import PipelineStrip from './components/PipelineStrip.jsx';
+import FilterBar from './components/FilterBar.jsx';
 import RecentTendersTable from './components/RecentTendersTable.jsx';
 import TenderDetailDrawer from './components/TenderDetailDrawer.jsx';
+import TenderFormModal from './components/TenderFormModal.jsx';
+import ConfirmDeleteModal from './components/ConfirmDeleteModal.jsx';
+import EmployeesView from './components/EmployeesView.jsx';
 
 const TAB_TITLES = {
   dashboard: 'Executive Overview',
@@ -32,8 +36,13 @@ const EMPTY_SUMMARY = {
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [selectedStates, setSelectedStates] = useState([]);
+  const [employeeFilter, setEmployeeFilter] = useState('All');
+  const [serviceModeFilter, setServiceModeFilter] = useState('All');
+  const [sortBy, setSortBy] = useState('updated_at');
 
   const [dashboard, setDashboard] = useState({
     summary: EMPTY_SUMMARY,
@@ -42,23 +51,52 @@ function App() {
     modeBreakdown: [],
   });
   const [tenders, setTenders] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [meta, setMeta] = useState({
+    nextEnquiryId: 'EE-2026-0001',
+    statuses: [],
+    priorities: [],
+    serviceModes: [],
+    activeStates: [],
+  });
   const [notifications, setNotifications] = useState([]);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
-  const [selectedTender, setSelectedTender] = useState(null);
   const [lastSyncedAt, setLastSyncedAt] = useState(new Date().toISOString());
+
+  const [selectedTender, setSelectedTender] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingTender, setEditingTender] = useState(null);
+  const [deletingTender, setDeletingTender] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const showNotice = useCallback((msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(''), 3200);
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     try {
-      const [dashRes, tendersRes, notifRes] = await Promise.all([
+      const [dashRes, tendersRes, empRes, metaRes, notifRes] = await Promise.all([
         api.getDashboard(),
-        api.getTenders({ q: searchQuery, status: statusFilter }),
+        api.getTenders({
+          q: searchQuery,
+          status: statusFilter,
+          states: selectedStates,
+          employeeId: employeeFilter,
+          serviceMode: serviceModeFilter,
+          sortBy,
+        }),
+        api.getEmployees(),
+        api.getMeta(),
         api.getNotifications(),
       ]);
       setDashboard(dashRes);
       setTenders(tendersRes.tenders || []);
+      setEmployees(empRes.employees || []);
+      setMeta(metaRes);
       setNotifications(notifRes.notifications || []);
       setUnreadAlerts(notifRes.unreadCount || 0);
       setLastSyncedAt(new Date().toISOString());
@@ -67,7 +105,7 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, statusFilter]);
+  }, [searchQuery, statusFilter, selectedStates, employeeFilter, serviceModeFilter, sortBy]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -75,6 +113,70 @@ function App() {
     }, 150);
     return () => clearTimeout(timer);
   }, [loadWorkspace]);
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('All');
+    setSelectedStates([]);
+    setEmployeeFilter('All');
+    setServiceModeFilter('All');
+    setSortBy('updated_at');
+  };
+
+  const handleSaveTender = async (payload) => {
+    if (editingTender) {
+      const updated = await api.updateTender(editingTender.id, payload);
+      showNotice(`Cloud Saved: ${updated.enquiry_id} updated.`);
+      if (selectedTender?.id === updated.id) setSelectedTender(updated);
+    } else {
+      const created = await api.createTender(payload);
+      showNotice(`Created ${created.enquiry_id} and synced to SQL database.`);
+    }
+    await loadWorkspace();
+  };
+
+  const handleQuickStatusChange = async (tender, nextStatus) => {
+    if (tender.status === nextStatus) return;
+    try {
+      const updated = await api.patchTenderStatus(tender.id, { status: nextStatus });
+      showNotice(`Cloud Saved: ${updated.enquiry_id} marked ${nextStatus}.`);
+      await loadWorkspace();
+    } catch (err) {
+      showNotice(err.message);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingTender) return;
+    setDeleting(true);
+    try {
+      await api.deleteTender(deletingTender.id);
+      showNotice(`Deleted ${deletingTender.enquiry_id} from SQL database.`);
+      if (selectedTender?.id === deletingTender.id) setSelectedTender(null);
+      setDeletingTender(null);
+      await loadWorkspace();
+    } catch (err) {
+      showNotice(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleAddEmployee = async (payload) => {
+    const created = await api.createEmployee(payload);
+    showNotice(`Added ${created.name} (${created.emp_code}).`);
+    await loadWorkspace();
+  };
+
+  const handleDeleteEmployee = async (emp) => {
+    try {
+      await api.deleteEmployee(emp.id);
+      showNotice(`Removed ${emp.name}.`);
+      await loadWorkspace();
+    } catch (err) {
+      showNotice(err.message);
+    }
+  };
 
   const handleMarkRead = async (id) => {
     await api.markNotificationRead(id);
@@ -84,11 +186,6 @@ function App() {
   const handleMarkAllRead = async () => {
     await api.markAllNotificationsRead();
     loadWorkspace();
-  };
-
-  const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(''), 3000);
   };
 
   return (
@@ -113,14 +210,21 @@ function App() {
           onMarkRead={handleMarkRead}
           onMarkAllRead={handleMarkAllRead}
           onOpenMenu={() => setMobileMenuOpen(true)}
-          onNewEnquiryClick={() => showNotice('New Enquiry modal will be wired in Phase 5.')}
+          onNewEnquiryClick={() => {
+            setEditingTender(null);
+            setFormOpen(true);
+          }}
         />
 
         <main className="flex-1 p-4 lg:p-6 space-y-5 max-w-[1440px] w-full mx-auto">
           {notice && (
             <div className="rounded-lg bg-[#14171f] border border-[#facc15]/40 px-4 py-2.5 text-xs text-[#facc15] flex items-center justify-between">
               <span>{notice}</span>
-              <button type="button" onClick={() => setNotice('')} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setNotice('')}
+                className="text-zinc-400 hover:text-white"
+              >
                 Dismiss
               </button>
             </div>
@@ -142,31 +246,56 @@ function App() {
                 />
               )}
 
+              <FilterBar
+                selectedStates={selectedStates}
+                onStatesChange={setSelectedStates}
+                employeeId={employeeFilter}
+                onEmployeeChange={setEmployeeFilter}
+                serviceMode={serviceModeFilter}
+                onServiceModeChange={setServiceModeFilter}
+                sortBy={sortBy}
+                onSortChange={setSortBy}
+                employees={employees}
+                serviceModes={meta.serviceModes || []}
+                activeStates={meta.activeStates || []}
+                onReset={handleResetFilters}
+              />
+
               <RecentTendersTable
                 tenders={tenders}
                 loading={loading}
                 activeStatus={statusFilter}
                 onSelectStatus={setStatusFilter}
                 onViewTender={setSelectedTender}
-                onEditPlaceholder={(row) =>
-                  showNotice(`Edit for ${row.enquiry_id} will be enabled in Phase 5.`)
-                }
-                onDeletePlaceholder={(row) =>
-                  showNotice(`Delete for ${row.enquiry_id} will be enabled in Phase 5.`)
-                }
+                onEditTender={(row) => {
+                  setEditingTender(row);
+                  setFormOpen(true);
+                }}
+                onDeleteTender={setDeletingTender}
+                onQuickStatusChange={handleQuickStatusChange}
               />
             </>
+          ) : activeTab === 'employees' ? (
+            <EmployeesView
+              employees={employees}
+              onSelectEmployeeFilter={(empId) => {
+                setEmployeeFilter(String(empId));
+                setActiveTab('enquiries');
+              }}
+              onAddEmployee={handleAddEmployee}
+              onDeleteEmployee={handleDeleteEmployee}
+            />
           ) : (
             <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-8">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#facc15]">
-                Scheduled Module
+                Next Phase Module
               </span>
               <h2 className="text-lg font-semibold text-white mt-1.5">
                 {TAB_TITLES[activeTab]}
               </h2>
               <p className="text-xs text-zinc-400 mt-1 max-w-lg">
-                This dedicated module will be built in Phases 5 and 6 while keeping live SQL data
-                synced across the dashboard.
+                This module (State-Wise Analytics, Ram Sir Notifications Center, and Excel Reports)
+                will be wired in Phase 6.
               </p>
               <button
                 type="button"
@@ -180,7 +309,35 @@ function App() {
         </main>
       </div>
 
-      <TenderDetailDrawer tender={selectedTender} onClose={() => setSelectedTender(null)} />
+      <TenderDetailDrawer
+        tender={selectedTender}
+        onClose={() => setSelectedTender(null)}
+        onEdit={(row) => {
+          setSelectedTender(null);
+          setEditingTender(row);
+          setFormOpen(true);
+        }}
+      />
+
+      <TenderFormModal
+        open={formOpen}
+        initialData={editingTender}
+        nextEnquiryId={meta.nextEnquiryId}
+        employees={employees}
+        meta={meta}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingTender(null);
+        }}
+        onSubmit={handleSaveTender}
+      />
+
+      <ConfirmDeleteModal
+        tender={deletingTender}
+        deleting={deleting}
+        onCancel={() => setDeletingTender(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
