@@ -258,6 +258,7 @@ function App() {
                 employees={employees}
                 serviceModes={meta.serviceModes || []}
                 activeStates={meta.activeStates || []}
+                hasExtraFilters={Boolean(searchQuery || statusFilter !== 'All')}
                 onReset={handleResetFilters}
               />
 

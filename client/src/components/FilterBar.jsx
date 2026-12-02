@@ -13,10 +13,15 @@ export default function FilterBar({
   employees,
   serviceModes,
   activeStates,
+  hasExtraFilters = false,
   onReset,
 }) {
   const hasFilters =
-    selectedStates.length > 0 || employeeId !== 'All' || serviceMode !== 'All' || sortBy !== 'updated_at';
+    hasExtraFilters ||
+    selectedStates.length > 0 ||
+    employeeId !== 'All' ||
+    serviceMode !== 'All' ||
+    sortBy !== 'updated_at';
 
   return (
     <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-3.5 flex flex-col lg:flex-row lg:items-center gap-3">

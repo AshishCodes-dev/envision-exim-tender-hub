@@ -93,7 +93,23 @@ export default function TenderFormModal({
       setForm(buildInitialForm(initialData, employees));
       setError('');
     }
-  }, [open, initialData, employees]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialData]);
+
+  useEffect(() => {
+    if (open && !form.employee_id && employees.length > 0) {
+      setForm((prev) => ({ ...prev, employee_id: employees[0].id }));
+    }
+  }, [open, form.employee_id, employees]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open || isEdit) return;

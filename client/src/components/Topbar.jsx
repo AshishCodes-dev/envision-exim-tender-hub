@@ -15,6 +15,7 @@ export default function Topbar({
   onNewEnquiryClick,
 }) {
   const inputRef = useRef(null);
+  const bellRef = useRef(null);
   const [bellOpen, setBellOpen] = useState(false);
 
   useEffect(() => {
@@ -22,10 +23,21 @@ export default function Topbar({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         inputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setBellOpen(false);
+      }
+    };
+    const onMouseDown = (e) => {
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setBellOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
   }, []);
 
   const todayLabel = new Date().toLocaleDateString('en-IN', {
@@ -94,7 +106,7 @@ export default function Topbar({
           </span>
         </div>
 
-        <div className="relative">
+        <div ref={bellRef} className="relative">
           <button
             type="button"
             onClick={() => setBellOpen((prev) => !prev)}
