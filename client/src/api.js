@@ -29,6 +29,7 @@ export const api = {
     const qs = query.toString();
     return request(`/tenders${qs ? `?${qs}` : ''}`);
   },
+  getTender: (idOrCode) => request(`/tenders/${idOrCode}`),
   createTender: (payload) =>
     request('/tenders', { method: 'POST', body: JSON.stringify(payload) }),
   updateTender: (id, payload) =>

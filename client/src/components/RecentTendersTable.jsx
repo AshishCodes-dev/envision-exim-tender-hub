@@ -1,4 +1,4 @@
-import { Eye, Pencil, Trash2 } from 'lucide-react';
+import { Eye, FileDown, Pencil, Trash2 } from 'lucide-react';
 import { formatINRCompact, formatShortDate } from '../utils/format.js';
 
 const FILTER_TABS = ['All', 'Pending', 'Responded', 'Follow-up Required', 'Awarded'];
@@ -21,6 +21,7 @@ export default function RecentTendersTable({
   onEditTender,
   onDeleteTender,
   onQuickStatusChange,
+  onExportExcel,
 }) {
   return (
     <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] overflow-hidden">
@@ -32,7 +33,7 @@ export default function RecentTendersTable({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FILTER_TABS.map((tab) => {
             const active = activeStatus === tab;
             return (
@@ -50,6 +51,17 @@ export default function RecentTendersTable({
               </button>
             );
           })}
+          {onExportExcel && (
+            <button
+              type="button"
+              onClick={onExportExcel}
+              className="btn-tactile px-2.5 py-1.5 rounded-md text-xs font-medium border bg-[#12141a] text-[#facc15] border-[#252a36] hover:border-[#facc15]/60 flex items-center gap-1.5 ml-1"
+              title="Export visible records to Excel (.xlsx)"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
         </div>
       </div>
 

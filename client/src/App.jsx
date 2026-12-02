@@ -10,6 +10,10 @@ import TenderDetailDrawer from './components/TenderDetailDrawer.jsx';
 import TenderFormModal from './components/TenderFormModal.jsx';
 import ConfirmDeleteModal from './components/ConfirmDeleteModal.jsx';
 import EmployeesView from './components/EmployeesView.jsx';
+import StatesView from './components/StatesView.jsx';
+import NotificationsView from './components/NotificationsView.jsx';
+import ReportsView from './components/ReportsView.jsx';
+import { exportTenderWorkbook } from './utils/excelExport.js';
 
 const TAB_TITLES = {
   dashboard: 'Executive Overview',
@@ -274,8 +278,35 @@ function App() {
                 }}
                 onDeleteTender={setDeletingTender}
                 onQuickStatusChange={handleQuickStatusChange}
+                onExportExcel={() => {
+                  exportTenderWorkbook({
+                    tenders,
+                    stateBreakdown: dashboard.stateBreakdown,
+                    employeeBreakdown: dashboard.employeeBreakdown,
+                    filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
+                  });
+                  showNotice(`Exported ${tenders.length} record(s) to Excel.`);
+                }}
               />
             </>
+          ) : activeTab === 'states' ? (
+            <StatesView
+              stateBreakdown={dashboard.stateBreakdown}
+              onSelectStateFilter={(stateName) => {
+                setSelectedStates([stateName]);
+                setActiveTab('enquiries');
+              }}
+              onExportExcel={async () => {
+                const res = await api.getTenders({});
+                exportTenderWorkbook({
+                  tenders: res.tenders || [],
+                  stateBreakdown: dashboard.stateBreakdown,
+                  employeeBreakdown: dashboard.employeeBreakdown,
+                  filenamePrefix: 'Envision_Exim_State_Report',
+                });
+                showNotice('State-wise Excel report downloaded.');
+              }}
+            />
           ) : activeTab === 'employees' ? (
             <EmployeesView
               employees={employees}
@@ -286,26 +317,58 @@ function App() {
               onAddEmployee={handleAddEmployee}
               onDeleteEmployee={handleDeleteEmployee}
             />
+          ) : activeTab === 'notifications' ? (
+            <NotificationsView
+              notifications={notifications}
+              unreadAlerts={unreadAlerts}
+              tenders={tenders}
+              onMarkRead={handleMarkRead}
+              onMarkAllRead={handleMarkAllRead}
+              onSendAlert={async (payload) => {
+                await api.notifyRamSir(payload);
+                showNotice('Ram Sir notification logged.');
+                await loadWorkspace();
+              }}
+              onInspectEnquiry={async (enquiryId) => {
+                try {
+                  const found = await api.getTender(enquiryId);
+                  setSelectedTender(found);
+                } catch (err) {
+                  showNotice(err.message);
+                }
+              }}
+            />
           ) : (
-            <section className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-8">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#facc15]">
-                Next Phase Module
-              </span>
-              <h2 className="text-lg font-semibold text-white mt-1.5">
-                {TAB_TITLES[activeTab]}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-1 max-w-lg">
-                This module (State-Wise Analytics, Ram Sir Notifications Center, and Excel Reports)
-                will be wired in Phase 6.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab('dashboard')}
-                className="btn-tactile mt-4 h-9 px-4 rounded-lg bg-[#facc15] text-black text-xs font-semibold"
-              >
-                Back to Dashboard
-              </button>
-            </section>
+            <ReportsView
+              tenders={tenders}
+              dashboard={dashboard}
+              hasActiveFilter={Boolean(
+                searchQuery ||
+                  statusFilter !== 'All' ||
+                  selectedStates.length > 0 ||
+                  employeeFilter !== 'All' ||
+                  serviceModeFilter !== 'All'
+              )}
+              onDownloadFullWorkbook={async () => {
+                const res = await api.getTenders({});
+                exportTenderWorkbook({
+                  tenders: res.tenders || [],
+                  stateBreakdown: dashboard.stateBreakdown,
+                  employeeBreakdown: dashboard.employeeBreakdown,
+                  filenamePrefix: 'Envision_Exim_Master_Report',
+                });
+                showNotice('Master Excel workbook downloaded.');
+              }}
+              onDownloadFilteredWorkbook={() => {
+                exportTenderWorkbook({
+                  tenders,
+                  stateBreakdown: dashboard.stateBreakdown,
+                  employeeBreakdown: dashboard.employeeBreakdown,
+                  filenamePrefix: 'Envision_Exim_Filtered_Enquiries',
+                });
+                showNotice(`Exported ${tenders.length} filtered enquiry record(s).`);
+              }}
+            />
           )}
         </main>
       </div>
