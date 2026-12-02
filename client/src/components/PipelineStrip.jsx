@@ -15,13 +15,13 @@ export default function PipelineStrip({
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-5 flex flex-col justify-between gap-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <div className="rounded-xl bg-[#0b0c10] border border-[#1e222b] p-5 flex flex-col justify-between gap-4 min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-[#facc15]/12 border border-[#facc15]/25 flex items-center justify-center text-[#facc15] shrink-0">
               <Trophy className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
                 Highest Value Enquiry
               </p>
@@ -37,7 +37,7 @@ export default function PipelineStrip({
           </div>
 
           <div className="text-right shrink-0">
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 bg-[#14171f] border border-[#242936] px-2.5 py-1 rounded">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 bg-[#14171f] border border-[#242936] px-2.5 py-1 rounded whitespace-nowrap">
               <MapPin className="w-3 h-3 text-[#facc15]" />
               {stateBreakdown.length} States
             </span>

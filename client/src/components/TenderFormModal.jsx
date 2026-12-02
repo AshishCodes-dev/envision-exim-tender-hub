@@ -410,7 +410,7 @@ export default function TenderFormModal({
             </span>
           </label>
 
-          <div className="pt-3 border-t border-[#1e222b] flex items-center justify-end gap-2.5">
+          <div className="pt-3 pb-1 border-t border-[#1e222b] flex items-center justify-end gap-2.5 sticky bottom-0 bg-[#0b0c10] z-10">
             <button
               type="button"
               onClick={onClose}

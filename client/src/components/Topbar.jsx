@@ -171,10 +171,11 @@ export default function Topbar({
         <button
           type="button"
           onClick={onNewEnquiryClick}
-          className="btn-tactile h-9 px-3.5 rounded-lg bg-[#facc15] hover:bg-[#eab308] text-black text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          className="btn-tactile h-9 px-3 sm:px-3.5 rounded-lg bg-[#facc15] hover:bg-[#eab308] text-black text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Plus className="w-4 h-4 stroke-[2.2]" />
-          <span>New Enquiry</span>
+          <Plus className="w-4 h-4 stroke-[2.2] shrink-0" />
+          <span className="sm:hidden">New</span>
+          <span className="hidden sm:inline">New Enquiry</span>
         </button>
       </div>
     </header>

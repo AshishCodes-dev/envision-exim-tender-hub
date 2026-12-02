@@ -193,7 +193,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050507] text-white flex">
+    <div className="min-h-screen bg-[#050507] text-white flex overflow-x-hidden">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}

@@ -100,7 +100,7 @@ export default function RecentTendersTable({
                   onClick={() => onViewTender(row)}
                   className="hover:bg-[#11131a] transition-colors cursor-pointer"
                 >
-                  <td className="py-3.5 px-5 align-top">
+                  <td className="py-3.5 px-5 align-top whitespace-nowrap">
                     <span className="font-mono-id text-xs font-semibold text-[#facc15]">
                       {row.enquiry_id}
                     </span>
