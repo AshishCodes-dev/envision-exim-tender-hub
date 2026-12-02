@@ -4,13 +4,20 @@
   --bg-black: #050507;
   --bg-surface: #0b0c10;
   --bg-elevated: #12141a;
-  --border-subtle: #1f222a;
-  --accent-yellow: #eab308;
-  --accent-yellow-bright: #facc15;
+  --border-subtle: #1e222b;
+  --border-strong: #2c313d;
+  --accent-yellow: #facc15;
+  --accent-yellow-dim: #eab308;
   --text-white: #ffffff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
+  margin: 0;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg-black);
   color: var(--text-white);
@@ -25,4 +32,46 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.btn-tactile {
+  transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
+    color 150ms ease;
+}
+
+.btn-tactile:active {
+  transform: scale(0.97);
+}
+
+.panel-enter {
+  animation: panelFadeIn 180ms var(--ease-out) forwards;
+}
+
+@keyframes panelFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050507;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232732;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #353b4a;
 }
