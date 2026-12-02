@@ -3,6 +3,10 @@ import express from 'express';
 import cors from 'cors';
 import { db, initDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
+import tendersRouter from './routes/tenders.js';
+import dashboardRouter from './routes/dashboard.js';
+import employeesRouter from './routes/employees.js';
+import notificationsRouter from './routes/notifications.js';
 
 initDb();
 seedIfEmpty();
@@ -28,6 +32,11 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+app.use('/api/tenders', tendersRouter);
+app.use('/api/dashboard', dashboardRouter);
+app.use('/api/employees', employeesRouter);
+app.use('/api/notifications', notificationsRouter);
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
