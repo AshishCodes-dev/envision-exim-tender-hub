@@ -88,7 +88,9 @@ export function initDb() {
 export function generateNextEnquiryId(year = new Date().getFullYear()) {
   const prefix = `EE-${year}-`;
   const row = db
-    .prepare('SELECT enquiry_id FROM tenders WHERE enquiry_id LIKE ? ORDER BY enquiry_id DESC LIMIT 1')
+    .prepare(
+      'SELECT enquiry_id FROM tenders WHERE enquiry_id LIKE ? ORDER BY CAST(SUBSTR(enquiry_id, 9) AS INTEGER) DESC LIMIT 1'
+    )
     .get(`${prefix}%`);
 
   if (!row) {

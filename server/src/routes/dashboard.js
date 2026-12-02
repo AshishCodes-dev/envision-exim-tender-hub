@@ -54,10 +54,10 @@ router.get('/', (req, res) => {
         e.role,
         e.state_region,
         COUNT(t.id) AS total,
-        SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END) AS pending,
-        SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END) AS responded,
-        SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END) AS followUp,
-        SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END) AS awarded,
+        COALESCE(SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending,
+        COALESCE(SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END), 0) AS responded,
+        COALESCE(SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS followUp,
+        COALESCE(SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END), 0) AS awarded,
         COALESCE(SUM(t.estimated_value), 0) AS pipelineValue
       FROM employees e
       LEFT JOIN tenders t ON t.employee_id = e.id

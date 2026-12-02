@@ -10,10 +10,10 @@ router.get('/', (req, res) => {
       SELECT
         e.*,
         COUNT(t.id) AS total_tenders,
-        SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END) AS pending_count,
-        SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END) AS responded_count,
-        SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END) AS follow_up_count,
-        SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END) AS awarded_count,
+        COALESCE(SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending_count,
+        COALESCE(SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END), 0) AS responded_count,
+        COALESCE(SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS follow_up_count,
+        COALESCE(SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END), 0) AS awarded_count,
         COALESCE(SUM(t.estimated_value), 0) AS pipeline_value
       FROM employees e
       LEFT JOIN tenders t ON t.employee_id = e.id

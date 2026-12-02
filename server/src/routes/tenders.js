@@ -94,6 +94,9 @@ function validateTenderBody(body) {
   if (!VALID_MODES.includes(body.service_mode)) {
     return 'Invalid service mode';
   }
+  if (body.estimated_value !== undefined && Number(body.estimated_value) < 0) {
+    return 'Estimated value cannot be negative';
+  }
 
   const emp = db.prepare('SELECT id FROM employees WHERE id = ?').get(Number(body.employee_id));
   if (!emp) {
@@ -127,9 +130,9 @@ router.get('/', (req, res) => {
   if (q && String(q).trim()) {
     const term = `%${String(q).trim()}%`;
     where.push(
-      '(t.enquiry_id LIKE ? OR t.title LIKE ? OR t.client_name LIKE ? OR t.origin_location LIKE ? OR t.destination_location LIKE ? OR COALESCE(t.remarks, \'\') LIKE ?)'
+      `(t.enquiry_id LIKE ? OR t.title LIKE ? OR t.client_name LIKE ? OR t.origin_location LIKE ? OR t.destination_location LIKE ? OR COALESCE(t.remarks, '') LIKE ? OR e.name LIKE ? OR EXISTS (SELECT 1 FROM tender_states ts_q WHERE ts_q.tender_id = t.id AND ts_q.state_name LIKE ?))`
     );
-    params.push(term, term, term, term, term, term);
+    params.push(term, term, term, term, term, term, term, term);
   }
 
   if (status && status !== 'All') {
