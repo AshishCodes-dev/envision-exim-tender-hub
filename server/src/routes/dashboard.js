@@ -3,50 +3,57 @@ import { db } from '../db.js';
 
 const router = Router();
 
-router.get('/', (req, res) => {
-  const counts = db
-    .prepare(
+router.get('/', async (req, res, next) => {
+  try {
+    const plusThreeDays = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+    const counts = await db.get(
       `
       SELECT
-        COUNT(*) AS totalEnquiries,
-        SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pendingEnquiries,
-        SUM(CASE WHEN status = 'Responded' THEN 1 ELSE 0 END) AS respondedEnquiries,
-        SUM(CASE WHEN status = 'Follow-up Required' THEN 1 ELSE 0 END) AS followUpRequired,
-        SUM(CASE WHEN status = 'Awarded' THEN 1 ELSE 0 END) AS awardedEnquiries,
-        SUM(CASE WHEN status = 'Closed' THEN 1 ELSE 0 END) AS closedEnquiries,
-        COALESCE(SUM(estimated_value), 0) AS totalPipelineValue,
-        COALESCE(SUM(CASE WHEN status = 'Awarded' THEN estimated_value ELSE 0 END), 0) AS awardedValue,
-        SUM(CASE WHEN closing_date IS NOT NULL AND date(closing_date) <= date('now', '+3 days') AND status NOT IN ('Awarded', 'Closed') THEN 1 ELSE 0 END) AS closingSoonCount
+        COUNT(*) AS total_enquiries,
+        COALESCE(SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending_enquiries,
+        COALESCE(SUM(CASE WHEN status = 'Responded' THEN 1 ELSE 0 END), 0) AS responded_enquiries,
+        COALESCE(SUM(CASE WHEN status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS follow_up_required,
+        COALESCE(SUM(CASE WHEN status = 'Awarded' THEN 1 ELSE 0 END), 0) AS awarded_enquiries,
+        COALESCE(SUM(CASE WHEN status = 'Closed' THEN 1 ELSE 0 END), 0) AS closed_enquiries,
+        COALESCE(SUM(estimated_value), 0) AS total_pipeline_value,
+        COALESCE(SUM(CASE WHEN status = 'Awarded' THEN estimated_value ELSE 0 END), 0) AS awarded_value,
+        COALESCE(SUM(CASE WHEN closing_date IS NOT NULL AND closing_date <= ? AND status NOT IN ('Awarded', 'Closed') THEN 1 ELSE 0 END), 0) AS closing_soon_count
       FROM tenders
-      `
-    )
-    .get();
+      `,
+      [plusThreeDays]
+    );
 
-  const total = counts.totalEnquiries || 0;
-  const winRate = total > 0 ? Math.round(((counts.awardedEnquiries || 0) / total) * 100) : 0;
+    const total = Number(counts?.total_enquiries || 0);
+    const awarded = Number(counts?.awarded_enquiries || 0);
+    const winRate = total > 0 ? Math.round((awarded / total) * 100) : 0;
 
-  const stateBreakdown = db
-    .prepare(
-      `
+    const rawStates = await db.all(`
       SELECT
         ts.state_name AS state,
         COUNT(*) AS total,
-        SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END) AS pending,
-        SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END) AS responded,
-        SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END) AS followUp,
-        SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END) AS awarded,
-        COALESCE(SUM(t.estimated_value), 0) AS pipelineValue
+        COALESCE(SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending,
+        COALESCE(SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END), 0) AS responded,
+        COALESCE(SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS follow_up,
+        COALESCE(SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END), 0) AS awarded,
+        COALESCE(SUM(t.estimated_value), 0) AS pipeline_value
       FROM tender_states ts
       JOIN tenders t ON t.id = ts.tender_id
       GROUP BY ts.state_name
-      ORDER BY total DESC, pipelineValue DESC
-      `
-    )
-    .all();
+      ORDER BY total DESC, pipeline_value DESC
+    `);
 
-  const employeeBreakdown = db
-    .prepare(
-      `
+    const stateBreakdown = rawStates.map((r) => ({
+      state: r.state,
+      total: Number(r.total),
+      pending: Number(r.pending),
+      responded: Number(r.responded),
+      followUp: Number(r.follow_up),
+      awarded: Number(r.awarded),
+      pipelineValue: Number(r.pipeline_value),
+    }));
+
+    const rawEmployees = await db.all(`
       SELECT
         e.id,
         e.emp_code,
@@ -56,60 +63,74 @@ router.get('/', (req, res) => {
         COUNT(t.id) AS total,
         COALESCE(SUM(CASE WHEN t.status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending,
         COALESCE(SUM(CASE WHEN t.status = 'Responded' THEN 1 ELSE 0 END), 0) AS responded,
-        COALESCE(SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS followUp,
+        COALESCE(SUM(CASE WHEN t.status = 'Follow-up Required' THEN 1 ELSE 0 END), 0) AS follow_up,
         COALESCE(SUM(CASE WHEN t.status = 'Awarded' THEN 1 ELSE 0 END), 0) AS awarded,
-        COALESCE(SUM(t.estimated_value), 0) AS pipelineValue
+        COALESCE(SUM(t.estimated_value), 0) AS pipeline_value
       FROM employees e
       LEFT JOIN tenders t ON t.employee_id = e.id
-      GROUP BY e.id
-      ORDER BY total DESC, pipelineValue DESC
-      `
-    )
-    .all();
+      GROUP BY e.id, e.emp_code, e.name, e.role, e.state_region
+      ORDER BY total DESC, pipeline_value DESC
+    `);
 
-  const modeBreakdown = db
-    .prepare(
-      `
+    const employeeBreakdown = rawEmployees.map((r) => ({
+      id: Number(r.id),
+      emp_code: r.emp_code,
+      name: r.name,
+      role: r.role,
+      state_region: r.state_region,
+      total: Number(r.total),
+      pending: Number(r.pending),
+      responded: Number(r.responded),
+      followUp: Number(r.follow_up),
+      awarded: Number(r.awarded),
+      pipelineValue: Number(r.pipeline_value),
+    }));
+
+    const rawModes = await db.all(`
       SELECT
         service_mode AS mode,
         COUNT(*) AS total,
-        COALESCE(SUM(estimated_value), 0) AS pipelineValue
+        COALESCE(SUM(estimated_value), 0) AS pipeline_value
       FROM tenders
       GROUP BY service_mode
       ORDER BY total DESC
-      `
-    )
-    .all();
+    `);
 
-  const unreadAlerts = db
-    .prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0')
-    .get().count;
+    const modeBreakdown = rawModes.map((r) => ({
+      mode: r.mode,
+      total: Number(r.total),
+      pipelineValue: Number(r.pipeline_value),
+    }));
 
-  const largestDeal = db
-    .prepare(
+    const unreadRow = await db.get('SELECT COUNT(*) AS count FROM notifications WHERE is_read = FALSE');
+    const largestRow = await db.get(
       'SELECT enquiry_id, client_name, estimated_value, status FROM tenders ORDER BY estimated_value DESC LIMIT 1'
-    )
-    .get();
+    );
 
-  res.json({
-    summary: {
-      totalEnquiries: counts.totalEnquiries || 0,
-      pendingEnquiries: counts.pendingEnquiries || 0,
-      respondedEnquiries: counts.respondedEnquiries || 0,
-      followUpRequired: counts.followUpRequired || 0,
-      awardedEnquiries: counts.awardedEnquiries || 0,
-      closedEnquiries: counts.closedEnquiries || 0,
-      totalPipelineValue: counts.totalPipelineValue || 0,
-      awardedValue: counts.awardedValue || 0,
-      closingSoonCount: counts.closingSoonCount || 0,
-      winRate,
-      unreadAlerts,
-      largestDeal: largestDeal || null,
-    },
-    stateBreakdown,
-    employeeBreakdown,
-    modeBreakdown,
-  });
+    res.json({
+      summary: {
+        totalEnquiries: total,
+        pendingEnquiries: Number(counts?.pending_enquiries || 0),
+        respondedEnquiries: Number(counts?.responded_enquiries || 0),
+        followUpRequired: Number(counts?.follow_up_required || 0),
+        awardedEnquiries: awarded,
+        closedEnquiries: Number(counts?.closed_enquiries || 0),
+        totalPipelineValue: Number(counts?.total_pipeline_value || 0),
+        awardedValue: Number(counts?.awarded_value || 0),
+        closingSoonCount: Number(counts?.closing_soon_count || 0),
+        winRate,
+        unreadAlerts: Number(unreadRow?.count || 0),
+        largestDeal: largestRow
+          ? { ...largestRow, estimated_value: Number(largestRow.estimated_value) || 0 }
+          : null,
+      },
+      stateBreakdown,
+      employeeBreakdown,
+      modeBreakdown,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

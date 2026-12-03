@@ -3,10 +3,9 @@ import { db } from '../db.js';
 
 const router = Router();
 
-router.get('/', (req, res) => {
-  const employees = db
-    .prepare(
-      `
+router.get('/', async (req, res, next) => {
+  try {
+    const rows = await db.all(`
       SELECT
         e.*,
         COUNT(t.id) AS total_tenders,
@@ -19,67 +18,83 @@ router.get('/', (req, res) => {
       LEFT JOIN tenders t ON t.employee_id = e.id
       GROUP BY e.id
       ORDER BY e.emp_code ASC
-      `
-    )
-    .all();
+    `);
 
-  res.json({ employees });
+    const employees = rows.map((e) => ({
+      ...e,
+      id: Number(e.id),
+      total_tenders: Number(e.total_tenders),
+      pending_count: Number(e.pending_count),
+      responded_count: Number(e.responded_count),
+      follow_up_count: Number(e.follow_up_count),
+      awarded_count: Number(e.awarded_count),
+      pipeline_value: Number(e.pipeline_value),
+    }));
+
+    res.json({ employees });
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.post('/', (req, res) => {
-  const { name, role, department, state_region, email, phone } = req.body;
-  if (!name?.trim() || !role?.trim() || !state_region?.trim() || !email?.trim()) {
-    return res.status(400).json({ error: 'Name, role, state_region, and email are required' });
-  }
-
-  const lastRow = db.prepare('SELECT emp_code FROM employees ORDER BY id DESC LIMIT 1').get();
-  const nextNum = lastRow ? (Number.parseInt(lastRow.emp_code.split('-')[1], 10) || 100) + 1 : 101;
-  const empCode = req.body.emp_code?.trim() || `EMP-${nextNum}`;
-
+router.post('/', async (req, res, next) => {
   try {
-    const info = db
-      .prepare(
-        `
-        INSERT INTO employees (emp_code, name, role, department, state_region, email, phone)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        `
-      )
-      .run(
+    const { name, role, department, state_region, email, phone } = req.body;
+    if (!name?.trim() || !role?.trim() || !state_region?.trim() || !email?.trim()) {
+      return res.status(400).json({ error: 'Name, role, state_region, and email are required' });
+    }
+
+    const lastRow = await db.get('SELECT emp_code FROM employees ORDER BY id DESC LIMIT 1');
+    const nextNum = lastRow ? (Number.parseInt(lastRow.emp_code.split('-')[1], 10) || 100) + 1 : 101;
+    const empCode = req.body.emp_code?.trim() || `EMP-${nextNum}`;
+
+    const id = await db.insert(
+      `
+      INSERT INTO employees (emp_code, name, role, department, state_region, email, phone)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      `,
+      [
         empCode,
         name.trim(),
         role.trim(),
         department?.trim() || 'Tender & EXIM',
         state_region.trim(),
         email.trim().toLowerCase(),
-        phone?.trim() || ''
-      );
+        phone?.trim() || '',
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(info.lastInsertRowid));
-    res.status(201).json(created);
+    const created = await db.get('SELECT * FROM employees WHERE id = ?', [id]);
+    res.status(201).json({ ...created, id: Number(created.id) });
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) {
+    if (String(err.message).toLowerCase().includes('unique')) {
       return res.status(409).json({ error: 'Employee email or code already exists' });
     }
-    throw err;
+    next(err);
   }
 });
 
-router.delete('/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const existing = db.prepare('SELECT id FROM employees WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: 'Employee not found' });
-  }
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await db.get('SELECT id FROM employees WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
 
-  const assigned = db.prepare('SELECT COUNT(*) AS count FROM tenders WHERE employee_id = ?').get(id);
-  if (assigned.count > 0) {
-    return res
-      .status(409)
-      .json({ error: `Cannot delete employee with ${assigned.count} assigned tender(s)` });
-  }
+    const assigned = await db.get('SELECT COUNT(*) AS count FROM tenders WHERE employee_id = ?', [id]);
+    const assignedCount = Number(assigned?.count || 0);
+    if (assignedCount > 0) {
+      return res
+        .status(409)
+        .json({ error: `Cannot delete employee with ${assignedCount} assigned tender(s)` });
+    }
 
-  db.prepare('DELETE FROM employees WHERE id = ?').run(id);
-  res.json({ deleted: true, id });
+    await db.run('DELETE FROM employees WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

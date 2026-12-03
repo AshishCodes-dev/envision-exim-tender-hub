@@ -3,71 +3,87 @@ import { db } from '../db.js';
 
 const router = Router();
 
-router.get('/', (req, res) => {
-  const unreadOnly = req.query.unreadOnly === 'true';
-  const whereSql = unreadOnly ? 'WHERE is_read = 0' : '';
+router.get('/', async (req, res, next) => {
+  try {
+    const unreadOnly = req.query.unreadOnly === 'true';
+    const whereSql = unreadOnly ? 'WHERE is_read = FALSE' : '';
 
-  const notifications = db
-    .prepare(
-      `
+    const rows = await db.all(`
       SELECT * FROM notifications
       ${whereSql}
       ORDER BY is_read ASC, id DESC
-      `
-    )
-    .all()
-    .map((n) => ({ ...n, is_read: Boolean(n.is_read) }));
+    `);
 
-  const unreadCount = db
-    .prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0')
-    .get().count;
+    const notifications = rows.map((n) => ({
+      ...n,
+      id: Number(n.id),
+      tender_id: n.tender_id ? Number(n.tender_id) : null,
+      is_read: Boolean(n.is_read),
+    }));
 
-  res.json({ unreadCount, notifications });
+    const unreadRow = await db.get('SELECT COUNT(*) AS count FROM notifications WHERE is_read = FALSE');
+    res.json({ unreadCount: Number(unreadRow?.count || 0), notifications });
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.post('/ram-sir', (req, res) => {
-  const { tender_id, enquiry_id, title, message, severity } = req.body;
-  if (!title?.trim() || !message?.trim()) {
-    return res.status(400).json({ error: 'Alert title and message are required' });
-  }
+router.post('/ram-sir', async (req, res, next) => {
+  try {
+    const { tender_id, enquiry_id, title, message, severity } = req.body;
+    if (!title?.trim() || !message?.trim()) {
+      return res.status(400).json({ error: 'Alert title and message are required' });
+    }
 
-  const validSeverity = ['info', 'warning', 'urgent'].includes(severity) ? severity : 'warning';
-  const info = db
-    .prepare(
+    const validSeverity = ['info', 'warning', 'urgent'].includes(severity) ? severity : 'warning';
+    const id = await db.insert(
       `
       INSERT INTO notifications (tender_id, enquiry_id, recipient, title, message, severity)
       VALUES (?, ?, 'Ram Sir', ?, ?, ?)
-      `
-    )
-    .run(
-      tender_id ? Number(tender_id) : null,
-      enquiry_id?.trim() || null,
-      title.trim(),
-      message.trim(),
-      validSeverity
+      `,
+      [
+        tender_id ? Number(tender_id) : null,
+        enquiry_id?.trim() || null,
+        title.trim(),
+        message.trim(),
+        validSeverity,
+      ]
     );
 
-  const created = db
-    .prepare('SELECT * FROM notifications WHERE id = ?')
-    .get(Number(info.lastInsertRowid));
-
-  res.status(201).json({ ...created, is_read: Boolean(created.is_read) });
-});
-
-router.patch('/read-all', (req, res) => {
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE is_read = 0').run();
-  res.json({ ok: true });
-});
-
-router.patch('/:id/read', (req, res) => {
-  const id = Number(req.params.id);
-  const existing = db.prepare('SELECT id FROM notifications WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: 'Notification not found' });
+    const created = await db.get('SELECT * FROM notifications WHERE id = ?', [id]);
+    res.status(201).json({
+      ...created,
+      id: Number(created.id),
+      tender_id: created.tender_id ? Number(created.tender_id) : null,
+      is_read: Boolean(created.is_read),
+    });
+  } catch (err) {
+    next(err);
   }
+});
 
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ?').run(id);
-  res.json({ ok: true, id });
+router.patch('/read-all', async (req, res, next) => {
+  try {
+    await db.run('UPDATE notifications SET is_read = TRUE WHERE is_read = FALSE');
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/read', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await db.get('SELECT id FROM notifications WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Notification not found' });
+    }
+
+    await db.run('UPDATE notifications SET is_read = TRUE WHERE id = ?', [id]);
+    res.json({ ok: true, id });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

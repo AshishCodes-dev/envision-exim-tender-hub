@@ -65,7 +65,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-03',
     follow_up_date: '2026-12-02',
     remarks: 'Client requires competitive ocean freight + ICD rail rake quote.',
-    notify_ram_sir: 1,
+    notify_ram_sir: true,
     states: ['Rajasthan', 'Gujarat'],
   },
   {
@@ -84,7 +84,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-05',
     follow_up_date: '2026-12-02',
     remarks: 'Commercial proposal submitted; awaiting rate revision meeting.',
-    notify_ram_sir: 1,
+    notify_ram_sir: true,
     states: ['Maharashtra', 'Telangana', 'Delhi', 'Karnataka'],
   },
   {
@@ -103,7 +103,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-10',
     follow_up_date: '2026-12-06',
     remarks: 'Technical bid & route survey attached and acknowledged.',
-    notify_ram_sir: 0,
+    notify_ram_sir: false,
     states: ['Maharashtra', 'Gujarat', 'Rajasthan'],
   },
   {
@@ -122,7 +122,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-07',
     follow_up_date: '2026-12-04',
     remarks: 'HSN classification verification pending with CHA desk.',
-    notify_ram_sir: 0,
+    notify_ram_sir: false,
     states: ['Maharashtra', 'Haryana', 'Punjab'],
   },
   {
@@ -141,7 +141,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-11-28',
     follow_up_date: '2026-12-15',
     remarks: 'LOI received. Agreement handover scheduled with operations.',
-    notify_ram_sir: 1,
+    notify_ram_sir: true,
     states: ['Tamil Nadu', 'Karnataka'],
   },
   {
@@ -160,7 +160,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-06',
     follow_up_date: '2026-12-03',
     remarks: 'Client comparing FTL vs container rail transit time.',
-    notify_ram_sir: 0,
+    notify_ram_sir: false,
     states: ['Gujarat', 'West Bengal', 'Assam'],
   },
   {
@@ -179,7 +179,7 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-04',
     follow_up_date: '2026-12-03',
     remarks: 'Submitted 25-trailer movement schedule and port free-time terms.',
-    notify_ram_sir: 1,
+    notify_ram_sir: true,
     states: ['Gujarat', 'Rajasthan'],
   },
   {
@@ -198,90 +198,80 @@ const INITIAL_TENDERS = [
     closing_date: '2026-12-09',
     follow_up_date: '2026-12-04',
     remarks: 'Awaiting final volumetric weight confirmation from shipper.',
-    notify_ram_sir: 0,
+    notify_ram_sir: false,
     states: ['Delhi', 'Uttar Pradesh'],
   },
 ];
 
-export function seedIfEmpty() {
-  const existing = db.prepare('SELECT COUNT(*) AS count FROM employees').get();
-  if (existing.count > 0) return;
+export async function seedIfEmpty() {
+  const existing = await db.get('SELECT COUNT(*) AS count FROM employees');
+  if (Number(existing?.count || 0) > 0) return;
 
-  const insertEmp = db.prepare(`
-    INSERT INTO employees (emp_code, name, role, department, state_region, email, phone)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const empIdByCode = new Map();
-  for (const emp of EMPLOYEES) {
-    const info = insertEmp.run(
-      emp.emp_code,
-      emp.name,
-      emp.role,
-      emp.department,
-      emp.state_region,
-      emp.email,
-      emp.phone
-    );
-    empIdByCode.set(emp.emp_code, Number(info.lastInsertRowid));
-  }
-
-  const insertTender = db.prepare(`
-    INSERT INTO tenders (
-      enquiry_id, title, client_name, contact_person, contact_phone,
-      service_mode, origin_location, destination_location, employee_id,
-      status, priority, estimated_value, enquiry_date, closing_date,
-      follow_up_date, remarks, notify_ram_sir
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const insertState = db.prepare(`
-    INSERT INTO tender_states (tender_id, state_name) VALUES (?, ?)
-  `);
-
-  const insertNotification = db.prepare(`
-    INSERT INTO notifications (tender_id, enquiry_id, recipient, title, message, severity)
-    VALUES (?, ?, 'Ram Sir', ?, ?, ?)
-  `);
-
-  for (const item of INITIAL_TENDERS) {
-    const enquiryId = generateNextEnquiryId(2026);
-    const employeeId = empIdByCode.get(item.emp_code);
-
-    const res = insertTender.run(
-      enquiryId,
-      item.title,
-      item.client_name,
-      item.contact_person,
-      item.contact_phone,
-      item.service_mode,
-      item.origin_location,
-      item.destination_location,
-      employeeId,
-      item.status,
-      item.priority,
-      item.estimated_value,
-      item.enquiry_date,
-      item.closing_date,
-      item.follow_up_date,
-      item.remarks,
-      item.notify_ram_sir
-    );
-
-    const tenderId = Number(res.lastInsertRowid);
-    for (const stateName of item.states) {
-      insertState.run(tenderId, stateName);
-    }
-
-    if (item.notify_ram_sir) {
-      const severity = item.priority === 'Urgent' ? 'urgent' : item.status === 'Awarded' ? 'info' : 'warning';
-      insertNotification.run(
-        tenderId,
-        enquiryId,
-        `${item.status}: ${item.client_name}`,
-        `${enquiryId} (${item.states.join(', ')}) - ${item.title}. Est. INR ${(item.estimated_value / 100000).toFixed(1)}L`,
-        severity
+  await db.transaction(async (tx) => {
+    const empIdByCode = new Map();
+    for (const emp of EMPLOYEES) {
+      const id = await tx.insert(
+        `INSERT INTO employees (emp_code, name, role, department, state_region, email, phone)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [emp.emp_code, emp.name, emp.role, emp.department, emp.state_region, emp.email, emp.phone]
       );
+      empIdByCode.set(emp.emp_code, id);
     }
-  }
+
+    for (const item of INITIAL_TENDERS) {
+      const enquiryId = await generateNextEnquiryId(2026, tx);
+      const employeeId = empIdByCode.get(item.emp_code);
+
+      const tenderId = await tx.insert(
+        `INSERT INTO tenders (
+          enquiry_id, title, client_name, contact_person, contact_phone,
+          service_mode, origin_location, destination_location, employee_id,
+          status, priority, estimated_value, enquiry_date, closing_date,
+          follow_up_date, remarks, notify_ram_sir
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          enquiryId,
+          item.title,
+          item.client_name,
+          item.contact_person,
+          item.contact_phone,
+          item.service_mode,
+          item.origin_location,
+          item.destination_location,
+          employeeId,
+          item.status,
+          item.priority,
+          item.estimated_value,
+          item.enquiry_date,
+          item.closing_date,
+          item.follow_up_date,
+          item.remarks,
+          item.notify_ram_sir,
+        ]
+      );
+
+      for (const stateName of item.states) {
+        await tx.run('INSERT INTO tender_states (tender_id, state_name) VALUES (?, ?)', [
+          tenderId,
+          stateName,
+        ]);
+      }
+
+      if (item.notify_ram_sir) {
+        const severity =
+          item.priority === 'Urgent' ? 'urgent' : item.status === 'Awarded' ? 'info' : 'warning';
+        await tx.run(
+          `INSERT INTO notifications (tender_id, enquiry_id, recipient, title, message, severity)
+           VALUES (?, ?, 'Ram Sir', ?, ?, ?)`,
+          [
+            tenderId,
+            enquiryId,
+            `${item.status}: ${item.client_name}`,
+            `${enquiryId} (${item.states.join(', ')}) - ${item.title}. Est. INR ${(item.estimated_value / 100000).toFixed(1)}L`,
+            severity,
+          ]
+        );
+      }
+    }
+  });
 }
