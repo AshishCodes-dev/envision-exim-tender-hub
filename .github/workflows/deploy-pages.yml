@@ -28,7 +28,7 @@ jobs:
         run: npm --prefix client ci
       - name: Build client for GitHub Pages
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://envision-exim-tender-hub.onrender.com/api' }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fcwupkoiytzfkqlgklxj.supabase.co' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_RPqGMZDyvzRzfCPjtxYPyg_w7aYmPU8' }}
         run: npm --prefix client run build:pages

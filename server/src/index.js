@@ -14,6 +14,15 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
 app.use(express.json());
 
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'Envision Exim Pvt. Ltd. - Enquiry Tender Hub API',
+    tagline: 'GLOBAL, LOCAL, TOTAL.',
+    health: '/api/health',
+  });
+});
+
 app.get('/api/health', async (req, res, next) => {
   try {
     const [empRow, tenderRow, notifRow] = await Promise.all([
